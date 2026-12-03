@@ -1,0 +1,13 @@
+[project]
+name = "diogenes"
+version = "0.1.0"
+description = "An agentic hoarding heuristic for auto-science."
+requires-python = ">=3.11"
+readme = "README.md"
+
+[project.optional-dependencies]
+check = ["z3-solver>=4.12"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
