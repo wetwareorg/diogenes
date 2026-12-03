@@ -279,3 +279,39 @@ def test_a_view_cannot_reenter_the_population():
     with unittest.TestCase().assertRaises(ChannelError) as err:
         pop.read_back("<rss>kept because it scored best</rss>")
     assert err.exception.code == "read_back"
+
+
+def test_tabu_is_the_refutation_rule():
+    """is_tabu, restated from the pinned sources, is R9 on edges."""
+    from diogenes.formalizations import is_tabu
+    tour = [0, 1, 2, 3]
+    assert is_tabu(tour, [(2, 3)])
+    assert not is_tabu(tour, [(0, 2)])
+
+
+def test_detectors_keep_the_complement():
+    """matches, restated from the pinned source, removes the self set and keeps the rest."""
+    from diogenes.formalizations import matches
+    self_set = [(0.8, 0.8)]
+    near = (0.81, 0.8)
+    far = (0.1, 0.1)
+    assert matches(near, self_set, 0.05, lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1]))
+    assert not matches(far, self_set, 0.05, lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1]))
+
+
+def test_climber_and_refutation_diverge_on_the_same_inputs():
+    """Fed identical outcomes, the climber retains a point and the population retains the closed set."""
+    pop, _, base, _ = population()
+    pop.inherit(base)
+    climb = HillClimber()
+    for key, score, verdict in (
+        (("MATRIX_LR", 1), 0.99, "refuted"),
+        (("MATRIX_LR", 2), 0.90, "corroborated"),
+        (("MATRIX_LR", 3), 1.05, "refuted"),
+    ):
+        climb.step(key, score)
+        if verdict == "refuted":
+            pop.extinguish(key, cause=verdict)
+    assert climb.ruled_out() == []
+    assert {k for k, _ in pop.extinctions()} == {("MATRIX_LR", 1), ("MATRIX_LR", 3)}
+    assert ("MATRIX_LR", 2) in pop.options()

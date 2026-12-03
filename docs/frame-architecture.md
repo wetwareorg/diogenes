@@ -45,6 +45,22 @@ forward. `HillClimber` is implemented in `diogenes/population.py` solely so the
 difference is testable: `ruled_out()` returns nothing, because a climber has
 nothing to report. No caller in the package uses it (R10).
 
+## Code formalizations
+
+`diogenes/formalizations.py` restates three functions from pinned GitHub
+sources and imports none of them.
+
+| Source | Commit | What it shows |
+|---|---|---|
+| `Valdecy/pyMetaheuristic` `pymetaheuristic/src/engines/hc.py` | `e44662c3` | `HCEngine` has no population and no candidate injection: the climber R10 declines |
+| `UPocek/NatureInspiredAlgorithms` `stochastic/tabu_search.py` `is_tabu` | `0a3f9100` | a forbidden edge is not generated again: R9, except a tabu tenure expires and an extinction does not |
+| `Jason2Brownlee/CleverAlgorithms` `src/algorithms/stochastic/tabu_search.rb` `is_tabu?` | `9b8bc4de` | the same rule, independently, in Ruby |
+| `UPocek/NatureInspiredAlgorithms` `immune/negative_selection_algorithm.py` `matches` | `0a3f9100` | keep the self set, generate only what fails to match it: the frontier is the complement of the refuted set |
+
+Both tabu implementations still keep a best and replace it when a candidate
+costs less. That part is the climber and is not used. `diogenes` records a
+verdict; it never compares costs.
+
 ## What neither reading may do
 
 A score may guide what is tried next. It may not decide what is kept. Keeping is
