@@ -31,6 +31,8 @@ R5.hb_zero   @diogenes:fol/rules.fol : forall p. hb_tick(p) & unchanged_root(p) 
 R6.hb_zombie @diogenes:fol/rules.fol : forall l. missed_k_ticks(l) -> stalled(l) & reassignable(l)
 R7.cat_fetch @diogenes:fol/rules.fol : forall a, x, b. (ingests(a, x) -> matches_cat(a, category(x))) & (fetches_cas(a, b) -> (transfer_op(a, b) | audit_op(a, b)))
 R8.order_ro  @diogenes:fol/rules.fol : forall x, y, v. (causal_before(y, x) -> cites(x, y) & (rank(y) < rank(x))) & (view(v) -> ~read_back(v))
+R9.refute    @diogenes:fol/rules.fol : forall k, p. refuted(k, p) -> ~offered(k, p) & remembered(k, p)
+R10.noclimb  @diogenes:fol/rules.fol : forall a. keeps_best(a) -> ~reads_refuted(a) & ~pre_registered(a)
 
 # ---------- reduced out (recorded so the next pass does not re-derive them) ----------
 # M.set_idemp        tautology  follows from D.set, D.seteq alone (union is a set)
