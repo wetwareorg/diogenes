@@ -1,0 +1,39 @@
+# First-order basis for diogenes.
+#
+# One closed formula per line, in janeway's FOL grammar (see
+# wetwareorg/research first-principles/check.py, which accepts this grammar).
+#   D.*  definitions: vocabulary, true by meaning. Not rules.
+#   R*   rules, each with exactly one home.
+#
+# Grammar: quantifier < <-> < -> (right) < | < & < ~ < atom.
+# Relations: = != < <= > >=. Predicates and functions are unquoted names.
+# A name is one role at one arity everywhere. Every variable is bound.
+# Constants declared below are the only free names, and they are 0-ary functions.
+
+# constants
+D.const     @diogenes:fol/rules.fol : forall x. (x = cap_150kb | x = zero) -> number(x)
+
+# ---------- definitions ----------
+D.set       @diogenes:fol/rules.fol : forall x, a, b. member(x, union(a, b)) <-> (member(x, a) | member(x, b))
+D.seteq     @diogenes:fol/rules.fol : forall a, b. same_set(a, b) <-> (forall x. member(x, a) <-> member(x, b))
+D.heavy     @diogenes:fol/rules.fol : forall b. (patch(b) | note_prose(b) | replay_seg(b)) -> heavy_blob(b)
+D.guid      @diogenes:fol/rules.fol : forall x. item(x) -> guid(x) = content_hash(x)
+D.tick      @diogenes:fol/rules.fol : forall p. hb_tick(p) -> pull(p) & period(p) = ttl(target(p))
+D.cold      @diogenes:fol/rules.fol : forall s. cold_store(s) <-> (git1_archive(s) | enclosure_cas(s))
+D.view      @diogenes:fol/rules.fol : forall v. (rss_xml(v) | tsv_view(v)) -> view(v)
+
+# ---------- rules (home: this file; one each) ----------
+R1.enclosure @diogenes:fol/rules.fol : forall c, b. hot_channel(c) & heavy_blob(b) -> ~inline_in(b, c) & (referenced_by(b, c) -> in_cas(b) & enc_ref(c, content_hash(b), byte_len(b)))
+R2.bound     @diogenes:fol/rules.fol : forall c. hot_channel(c) -> (size(c) <= cap_150kb) & holds_base(c) & holds_refuted(c)
+R3.evict     @diogenes:fol/rules.fol : forall x, c. hot_channel(c) & evicted(x, c) -> in_git1(x) & anchored_by(guid(x), root(c))
+R4.guid_pull @diogenes:fol/rules.fol : forall p, x, y. (item(x) & item(y) & guid(x) = guid(y) -> x = y) & (pull_delta(p, x) -> ~seen(reader(p), guid(x)))
+R5.hb_zero   @diogenes:fol/rules.fol : forall p. hb_tick(p) & unchanged_root(p) -> (appended_bytes(p) = zero) & ~counted_commit(p) & header_inplace(p)
+R6.hb_zombie @diogenes:fol/rules.fol : forall l. missed_k_ticks(l) -> stalled(l) & reassignable(l)
+R7.cat_fetch @diogenes:fol/rules.fol : forall a, x, b. (ingests(a, x) -> matches_cat(a, category(x))) & (fetches_cas(a, b) -> (transfer_op(a, b) | audit_op(a, b)))
+R8.order_ro  @diogenes:fol/rules.fol : forall x, y, v. (causal_before(y, x) -> cites(x, y) & (rank(y) < rank(x))) & (view(v) -> ~read_back(v))
+
+# ---------- reduced out (recorded so the next pass does not re-derive them) ----------
+# M.set_idemp        tautology  follows from D.set, D.seteq alone (union is a set)
+# M.no_inline_patch  redundant  follows from D.heavy, R1.enclosure
+# M.no_empty_commit  redundant  follows from R5.hb_zero
+# M.xml_not_authority redundant follows from D.view, R8.order_ro
