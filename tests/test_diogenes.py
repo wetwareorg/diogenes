@@ -6,7 +6,7 @@ import unittest
 from diogenes import (
     CAP_BYTES, ChannelError, Enclosure, Item, Store, HotChannel,
     GuidCursor, CategoryRouter, Reader, HeartbeatPoller, SilenceWatchdog,
-    to_rss, to_tsv,
+    to_rss, to_tsv, Population, HillClimber,
 )
 from diogenes.fol.grammar import check
 
@@ -37,7 +37,7 @@ def channel_with(n, cap=CAP_BYTES, blob=b"patch-bytes-padding-for-a-realistic-di
 
 def test_fol_grammar_closed():
     rows, sig = check()
-    assert len(rows) == 16
+    assert len(rows) == 18
     assert all(not r[0].startswith("M.") for r in rows)
 
 
@@ -206,3 +206,76 @@ def test_refuted_keys_are_o1_membership():
     ch.refute(("MATRIX_LR", 1))
     assert ("MATRIX_LR", 1) in ch.refuted_keys()
     assert ("MATRIX_LR", 2) not in ch.refuted_keys()
+
+
+LEXICON = {
+    ("MATRIX_LR", 1): "a", ("MATRIX_LR", 2): "b", ("MATRIX_LR", 3): "c",
+    ("MATRIX_LR", 4): "d", ("DEPTH", 2): "e",
+}
+
+
+def population():
+    ch, store, _ = channel_with(0)
+    base, be = item(0, cat=("base",))
+    return Population(ch, LEXICON), store, base, be
+
+
+def test_r9_extinction_closes_an_option_and_is_remembered():
+    pop, _, base, be = population()
+    pop.inherit(base)
+    before = len(pop.options())
+    left = pop.extinguish(("MATRIX_LR", 2), cause="refuted")
+    assert left == before - 1
+    assert ("MATRIX_LR", 2) not in pop.options()
+    assert pop.extinctions() == [(("MATRIX_LR", 2), "refuted")]
+
+
+def test_r9_extinction_is_permanent_on_this_base():
+    pop, _, base, _ = population()
+    pop.inherit(base)
+    pop.extinguish(("DEPTH", 2), cause="refuted")
+    pop.extinguish(("DEPTH", 2), cause="refuted")
+    assert [k for k, _ in pop.extinctions()].count(("DEPTH", 2)) == 2
+    assert ("DEPTH", 2) not in pop.options()
+
+
+def test_r9_refuses_a_key_never_offered():
+    pop, _, _, _ = population()
+    with unittest.TestCase().assertRaises(ChannelError) as err:
+        pop.extinguish(("NO_SUCH", 0), cause="refuted")
+    assert err.exception.code == "not_offered"
+
+
+def test_inheritance_copies_and_does_not_score():
+    pop, _, base, _ = population()
+    pop.inherit(base)
+    assert pop.base().guid == base.guid
+    assert not hasattr(pop, "best")
+    assert not hasattr(pop, "step")
+
+
+def test_r10_the_climber_keeps_a_point_and_remembers_nothing():
+    climb = HillClimber()
+    assert climb.step(("MATRIX_LR", 1), 0.99) == "kept"
+    assert climb.step(("MATRIX_LR", 2), 1.05) == "discarded"
+    assert climb.step(("MATRIX_LR", 3), 0.90) == "kept"
+    assert climb.best == ("MATRIX_LR", 3)
+    assert climb.ruled_out() == []
+    assert climb.kept == 2
+
+
+def test_bits_open_shrinks_as_options_close():
+    pop, _, base, _ = population()
+    pop.inherit(base)
+    full = pop.bits_open()
+    for key in list(pop.options())[:-1]:
+        pop.extinguish(key, cause="refuted")
+    assert pop.bits_open() < full
+    assert pop.bits_open() == 0
+
+
+def test_a_view_cannot_reenter_the_population():
+    pop, _, _, _ = population()
+    with unittest.TestCase().assertRaises(ChannelError) as err:
+        pop.read_back("<rss>kept because it scored best</rss>")
+    assert err.exception.code == "read_back"
